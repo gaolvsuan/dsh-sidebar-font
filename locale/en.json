@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Sidebar text size",
+    "description": "Scales the sidebar's text, row heights and icons together; pick the size with the − / + step in the sidebar's More menu (11–16px). The conversation keeps the size chosen in Settings. Turn the plugin off to restore the defaults."
+  }
+}

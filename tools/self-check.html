@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>dsh-sidebar-font self check</title>
+<style>
+  html, body { margin: 0; background: #111; }
+  .frame { display: grid; grid-template-columns: 256px 1fr 0px; width: 900px; height: 400px; }
+  .col { padding: 13px; box-sizing: border-box; height: 100%; background: #182030; }
+  .wrap { height: 100%; }
+  .h1_root { width: 230px; height: 100%; background: #24344d; font-size: 14px; line-height: 20px; color: #fff; }
+  .h1_scrollRegion { height: 100%; }
+  .h1_scrollArea { height: 100%; }
+  .h1_title { font-size: 14px; line-height: 20px; }
+  .glyph { display: inline-block; width: 18px; height: 18px; background: #6cf; }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="col"><div class="wrap"><div class="h1_root" id="root">
+    <div class="glyph" id="glyph"></div>
+    <div class="h1_scrollRegion"><div class="h1_scrollArea" data-sidebar-scrollport>
+      <span class="h1_title" id="title">会话标题</span>
+    </div></div>
+  </div></div></div>
+  <div data-rightbar-col></div>
+</div>
+<script>
+  /* Loader facade, captured before client.js registers its factory. */
+  window.__registrations = []
+  window.__effects = []
+  window.__errors = []
+  window.__entry = null
+  window.addEventListener('error', (event) => { window.__errors.push(String(event.message)) })
+  window.__ModuleLoader__ = { load(entry) { window.__entry = entry } }
+</script>
+<script src="../client.js"></script>
+<script>
+  /* Cordis and slot stand-ins, plus the React surface the factory asks for. */
+  const React = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useState: (value) => [value, () => {}],
+    useEffect: () => {},
+    useContext: () => (key) => key,
+    createContext: () => ({ Provider: null }),
+  }
+
+  window.__boot = () => {
+    const require = (name) => {
+      if (name === 'react') return React
+      throw new Error(`unexpected require: ${name}`)
+    }
+    const module = window.__entry.factory(require)
+    const ctx = {
+      effect: (fn, label) => { window.__effects.push({ label, dispose: fn() }) },
+      inject: (deps, callback) => { callback(ctx) },
+      slots: {
+        inject: (owner, factory) => { factory() },
+        register: (options, component) => { window.__registrations.push({ options, component }) },
+      },
+    }
+    module.apply(ctx)
+    return module
+  }
+</script>
+</body>
+</html>

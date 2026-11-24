@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>zoom probe</title>
+<style>
+  html, body { margin: 0; background: #111; }
+  .stage { position: relative; width: 1400px; }
+  .col { position: absolute; top: 12px; width: 256px; height: 300px; padding: 13px; box-sizing: border-box; background: #182030; }
+  .col[data-col='a'] { left: 12px; }
+  .col[data-col='b'] { left: 292px; }
+  .col[data-col='c'] { left: 572px; }
+  .col[data-col='d'] { left: 852px; }
+  .col[data-col='e'] { left: 1132px; }
+  .root { height: 100%; background: #24344d; font-size: 14px; line-height: 20px; color: #fff; }
+  .root.inline { width: 230px; }
+  .inner { padding: 8px; }
+  .glyph { display: inline-block; width: 18px; height: 18px; background: #6cf; }
+  /* a: baseline, no scaling */
+  /* b: zoom only, inline px width left alone */
+  .zb { zoom: 0.9286; }
+  /* c: zoom + plain 100% */
+  .zc { zoom: 0.9286; width: 100% !important; height: 100% !important; }
+  /* d: zoom + inverse percentage */
+  .zd { zoom: 0.9286; width: 107.69% !important; height: 107.69% !important; }
+  /* e: transform scale + inverse percentage */
+  .ze { transform: scale(0.9286); transform-origin: top left; width: 107.69% !important; height: 107.69% !important; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="col" data-col="a"><div class="root inline" id="a"><div class="inner"><span class="glyph"></span> 新会话 14px</div></div></div>
+  <div class="col" data-col="b"><div class="root inline zb" id="b"><div class="inner"><span class="glyph"></span> 新会话 14px</div></div></div>
+  <div class="col" data-col="c"><div class="root inline zc" id="c"><div class="inner"><span class="glyph"></span> 新会话 14px</div></div></div>
+  <div class="col" data-col="d"><div class="root inline zd" id="d"><div class="inner"><span class="glyph"></span> 新会话 14px</div></div></div>
+  <div class="col" data-col="e"><div class="root inline ze" id="e"><div class="inner"><span class="glyph"></span> 新会话 14px</div></div></div>
+</div>
+</body>
+</html>

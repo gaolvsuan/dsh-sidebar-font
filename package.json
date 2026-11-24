@@ -1,0 +1,49 @@
+{
+  "name": "dsh-sidebar-font",
+  "version": "1.0.0",
+  "description": "Scales the DeepSeek Harness sidebar text, row heights and icons together, with a size step in the sidebar's More menu.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "sidebar",
+    "font-size",
+    "ui"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gaolvsuan/dsh-sidebar-font.git"
+  },
+  "homepage": "https://github.com/gaolvsuan/dsh-sidebar-font#readme",
+  "bugs": {
+    "url": "https://github.com/gaolvsuan/dsh-sidebar-font/issues"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}

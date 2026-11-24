@@ -1,0 +1,9 @@
+# Changelog
+
+## 1.0.0
+
+- Scale the whole sidebar instead of only its text: one zoom factor shrinks text,
+  row heights, icon boxes and paddings by the same ratio, while the column keeps
+  its own width and height.
+- Add a size step to the sidebar's More menu: `− 13px +`, 11–16px, stored per
+  browser and applied live.

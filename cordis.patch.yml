@@ -1,0 +1,4 @@
+# Layer contributed when a profile lists this bundle.
+- insert:
+    - id: sidebar-font-scale
+      name: 'dsh-sidebar-font'
