@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1
+
+- Synchronize sidebar size across same-origin tabs and windows. Removing the
+  setting restores 13px. Re-enabling the plugin reads the latest preference.
+- Keep the controls usable when browser storage is unavailable.
+- Skip document-wide sidebar searches for unrelated chat insertions and removals.
+
 ## 1.1.0
 
 - Lower the minimum size and Compact preset to 10px in all three controls.

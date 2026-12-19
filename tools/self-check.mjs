@@ -38,6 +38,60 @@ const BOOT = `(async () => {
   }
 })()`
 
+const STORAGE = `(async () => {
+  const peer = document.createElement('iframe')
+  document.body.append(peer)
+  const key = 'dsh-sidebar-font:size'
+  const scale = () => Number(document.documentElement.style.getPropertyValue('--dsh-sidebar-font-scale'))
+  const write = value => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Missing storage event')), 1500)
+    window.addEventListener('storage', () => {
+      clearTimeout(timer)
+      resolve(scale())
+    }, { once: true })
+    if (value === null) peer.contentWindow.localStorage.removeItem(key)
+    else peer.contentWindow.localStorage.setItem(key, value)
+  })
+  const remote = await write('16')
+  const reset = await write(null)
+  peer.remove()
+  return { remote, reset }
+})()`
+
+const MUTATIONS = `(async () => {
+  const root = document.getElementById('root')
+  const marked = () => root.hasAttribute('data-dsh-sidebar-font-root')
+  const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  const chat = document.createElement('main')
+  document.body.append(chat)
+  await settle()
+  const query = document.querySelectorAll
+  let scans = 0
+  document.querySelectorAll = function (selector) {
+    if (selector === '[data-sidebar-scrollport]') scans++
+    return query.call(this, selector)
+  }
+  try {
+    for (let index = 0; index < 10; index++) {
+      chat.insertAdjacentHTML('beforeend', '<p><span>Message</span></p>')
+      chat.append('Stream update')
+      await settle()
+    }
+    chat.remove()
+    await settle()
+  } finally {
+    delete document.querySelectorAll
+  }
+  const sibling = document.querySelector('[data-rightbar-col]')
+  const frame = sibling.parentElement
+  sibling.remove()
+  await settle()
+  const detached = marked()
+  frame.append(sibling)
+  await settle()
+  return { scans, detached, restored: marked() }
+})()`
+
 const REMOUNT = `(async () => {
   const mark = 'data-dsh-sidebar-font-root'
   const anchor = document.querySelector('[data-sidebar-scrollport]')
@@ -168,13 +222,15 @@ function findControls(element, className) {
 }
 ;(async () => {
   const boot = await ${BOOT}
+  const storage = await ${STORAGE}
+  const mutations = await ${MUTATIONS}
   const smaller = await ${SMALLER}
   const remount = await ${REMOUNT}
   const adjacent = await ${ADJACENT}
   const labels = await ${LABELS}
   const presets = await ${PRESETS}
   const disposed = await ${DISPOSE}
-  result.textContent = encodeURIComponent(JSON.stringify({ boot, smaller, remount, adjacent, labels, presets, disposed }))
+  result.textContent = encodeURIComponent(JSON.stringify({ boot, storage, mutations, smaller, remount, adjacent, labels, presets, disposed }))
 })().catch(error => { result.textContent = encodeURIComponent(JSON.stringify({ error: error.message })) })
 </script>`
 
@@ -190,9 +246,11 @@ try {
   assert.ok(report, 'Edge did not finish the sidebar self-check')
   const results = JSON.parse(decodeURIComponent(report[1]))
   assert.equal(results.error, undefined)
-  const { boot, smaller, remount, adjacent, labels, presets, disposed } = results
+  const { boot, storage, mutations, smaller, remount, adjacent, labels, presets, disposed } = results
   console.log(JSON.stringify(results, null, 2))
   assert.equal(boot.marked, true)
+  assert.deepEqual(storage, { remote: 16 / 14, reset: 13 / 14 })
+  assert.deepEqual(mutations, { scans: 0, detached: false, restored: true })
   assert.equal(boot.rootWidth, smaller.rootWidth)
   assert.ok(Math.abs(Number(smaller.zoom) - 10 / 14) < 0.00001)
   assert.ok(smaller.glyphWidth < boot.glyphWidth)

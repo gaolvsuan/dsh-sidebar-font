@@ -181,41 +181,47 @@ window.__ModuleLoader__.load({
 .dsh-sb-font-page .dsh-sb-font-card { margin-top: 0; }
 `
 
-    /** Read the stored size, falling back to the default when absent or invalid. */
-    function readStoredSize() {
-      try {
-        const stored = Number(window.localStorage.getItem(STORAGE_KEY))
-        if (Number.isInteger(stored) && stored >= MIN_SIZE && stored <= MAX_SIZE) return stored
-      } catch {
-        /* Storage can be unavailable; the default still applies. */
-      }
-      return DEFAULT_SIZE
-    }
-
     /** Chosen sidebar text size; the stylesheet derives its zoom factor from it. */
-    let currentSize = readStoredSize()
+    let currentSize = DEFAULT_SIZE
     /** Components rendering the chosen size. */
     const listeners = new Set()
     /** Marked sidebar root, or null until the sidebar first renders. */
     let target = null
 
-    /** Publish the chosen size as the document zoom factor. */
-    function applyScale() {
+    /** Apply on every mount, even when the last disposal removed an unchanged scale. */
+    function applySize(next) {
+      const changed = currentSize !== next
+      currentSize = next
       document.documentElement.style.setProperty(SCALE_VAR, String(currentSize / BASE_SIZE))
+      if (changed) for (const listener of listeners) listener()
+    }
+
+    /** Read the latest local value on mount and on writes by other same-origin windows.
+     * A queued event can predate our own last click. Never echo it back to storage. */
+    function syncSize(event) {
+      if (event && event.key !== STORAGE_KEY && event.key !== null) return
+      let next = currentSize
+      try {
+        const storage = window.localStorage
+        if (event && event.storageArea !== storage) return
+        const stored = Number(storage.getItem(STORAGE_KEY))
+        next = Number.isInteger(stored) && stored >= MIN_SIZE && stored <= MAX_SIZE ? stored : DEFAULT_SIZE
+      } catch {
+        /* Storage is blocked. Keep the in-memory preference for this page. */
+      }
+      if (!event || next !== currentSize) applySize(next)
     }
 
     /** Store and publish a new size within the accepted range. */
     function setSize(next) {
       const clamped = Math.min(MAX_SIZE, Math.max(MIN_SIZE, Math.round(next)))
       if (clamped === currentSize) return
-      currentSize = clamped
       try {
         window.localStorage.setItem(STORAGE_KEY, String(clamped))
       } catch {
         /* The in-memory value still applies for this page. */
       }
-      applyScale()
-      for (const listener of listeners) listener()
+      applySize(clamped)
     }
 
     /** React subscription to the chosen size. */
@@ -284,6 +290,18 @@ window.__ModuleLoader__.load({
       if (root === null) return
       root.setAttribute(MARK, '')
       target = root
+    }
+
+    /** A moved subtree can carry the anchor. A new shell sibling can also make
+     * an existing anchor eligible without touching the sidebar itself. */
+    function touchesSidebar(nodes) {
+      for (const node of nodes) {
+        if (node.nodeType !== 1) continue
+        if (node.hasAttribute(ANCHOR_ATTRIBUTE) || node.matches(OTHER_COLUMNS)
+          || SIDEBAR_COLUMN.test(node.className)
+          || (node.childElementCount && node.querySelector(ANCHOR))) return true
+      }
+      return false
     }
 
     function currentDictionary() {
@@ -398,7 +416,8 @@ window.__ModuleLoader__.load({
             })
           }
           const observer = new MutationObserver((changes) => {
-            if (changes.some(({ attributeName, target, oldValue }) => {
+            if (changes.some(({ type, addedNodes, removedNodes, attributeName, target, oldValue }) => {
+              if (type === 'childList') return touchesSidebar(addedNodes) || touchesSidebar(removedNodes)
               if (attributeName !== 'class' && attributeName !== 'style') return true
               if (attributeName === 'class' && (SIDEBAR_COLUMN.test(target.className)
                 || SIDEBAR_COLUMN.test(oldValue))) return true
@@ -413,10 +432,12 @@ window.__ModuleLoader__.load({
             attributeFilter: [ANCHOR_ATTRIBUTE, 'class', 'style', 'data-rightbar-col',
               'data-shell-overlay', 'data-shell-bottom', 'data-sidebar-mask'],
           })
-          applyScale()
+          window.addEventListener('storage', syncSize)
+          syncSize()
           mark()
 
           return () => {
+            window.removeEventListener('storage', syncSize)
             observer.disconnect()
             if (frame !== 0) cancelAnimationFrame(frame)
             unmark()
