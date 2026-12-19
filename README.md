@@ -17,10 +17,10 @@
 
 ## 做了什么
 
-1. 在运行时找到侧栏根节点（从 `data-sidebar-scrollport` 向上找 `<hash>_root`，找不到时按「滚动区 → 滚动容器 → 根」的固定层级兜底），打上 `data-dsh-sidebar-font-root`。
+1. 先确认宿主左栏，再从 `data-sidebar-scrollport` 向上定位 `<hash>_root`。自定义左栏也可以按「滚动区 → 滚动容器 → 根」定位。
 2. 对这个节点应用一个 `zoom` 系数，系数 = 目标字号 ÷ 14。`zoom` 会等比缩小文字、行高、图标盒、内边距。
-3. 同时把根节点的 `width` / `height` 除以同一系数，所以侧栏外框尺寸不变，只是内容整体缩小。
-4. `MutationObserver` 在侧栏重新挂载、折叠再展开后重新打标记。
+3. 根节点使用 `width: 100%` 和 `height: 100%`，填满宿主为侧栏分配的区域。
+4. `MutationObserver` 在侧栏重新挂载，或滚动区、布局标记和根节点类名改变时更新缩放目标。
 
 ## 调整字号
 
@@ -30,7 +30,7 @@
 - 侧栏「更多」菜单里的一行：`侧边栏字号　− 13px　+`（只在原生侧栏的 More 菜单里出现）
 - 插件页里这个包自己的页面上（介绍文档下方、包含的组件上方）：同名卡片，带一行说明
 
-范围 11–16px，默认 13px。
+每个入口都可一键切换「紧凑」10px、「舒适」15px，或恢复默认 13px。用减号和加号可在 10–16px 之间逐级调整。
 
 ## 安装
 
@@ -42,7 +42,7 @@
 - 缩放不改变侧栏宽度：字号调大时行内文字会更容易截断，调小时会露出更多文字。
 - 侧栏一直收在 56px 窄条时不会打缩放标记，展开后生效。
 - 依赖 DSH 侧栏的 DOM 结构（`data-sidebar-scrollport`、`<hash>_root` 命名）。大版本若改动这两处，表现为不生效而不是样式错乱。
-- 不读取 `ctx.locale`：「更多」里那一行的文案按 `navigator.language` 选中文或英文。没有注入 locale 服务却去访问它，Cordis 会把这条插件的 fiber 挂在等待服务上，整个插件都不会生效。
+- 文案跟随 DSH 界面语言。页面尚未设置语言时，使用浏览器语言选择中文或英文。
 
 ## 开发
 
@@ -55,4 +55,4 @@ icon.svg           插件图标
 tools/             自检脚本（不随 npm 包发布）
 ```
 
-`node tools/self-check.mjs` 用本机 Edge 的无头模式加载 `tools/self-check.html`，在真实 Chromium 里跑一遍客户端模块：根节点是否被标记、缩放后的宽度/图标尺寸、注册到 `sidebar.panellist.actions` 的行、改 CSS 变量后的效果、卸载后的清理。`node tools/probe.mjs` 单独测量 `zoom` 与百分比宽度的组合，用来确定补偿写法。
+`node tools/self-check.mjs` 用本机 Edge 的无头模式加载 `tools/self-check.html`，验证侧栏宽度、图标缩放、折叠与重新挂载、三个入口的语言和卸载清理。`node tools/probe.mjs` 单独测量 `zoom` 与百分比宽度的组合。

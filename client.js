@@ -6,8 +6,7 @@
  * in pixels. No setting reaches them, so this module scales the whole sidebar
  * instead of patching each size: it marks the sidebar root and applies one `zoom`
  * factor there, which shrinks text, line heights, icon boxes and paddings by the
- * same ratio. The root keeps the column's own size because width and height are
- * divided by that factor before the zoom is applied.
+ * same ratio. The root fills the shell's sidebar column at every zoom level.
  *
  * The scroll area publishes `data-sidebar-scrollport` while the sidebar is
  * expanded; it is the stable hook used to find the root (`<hash>_root` above the
@@ -34,9 +33,10 @@ window.__ModuleLoader__.load({
     /** Sidebar base text size in DSH; the zoom factor is the chosen size over it. */
     const BASE_SIZE = 14
     /** Chosen sidebar text size bounds in CSS pixels. */
-    const MIN_SIZE = 11
+    const MIN_SIZE = 10
     const MAX_SIZE = 16
     const DEFAULT_SIZE = 13
+    const PRESETS = { compact: MIN_SIZE, comfortable: 15, reset: DEFAULT_SIZE }
     /** Attribute marking the sidebar root the zoom applies to. */
     const MARK = 'data-dsh-sidebar-font-root'
     /** Document property carrying the zoom factor. */
@@ -47,34 +47,45 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'sidebar-font'
     /** Per-browser storage of the chosen size. */
     const STORAGE_KEY = 'dsh-sidebar-font:size'
-    /** Locale namespace for the More-menu row. */
-    const NAMESPACE = 'sidebar-font'
     /** Stable hook: present on the sidebar scroll area while it is expanded. */
-    const ANCHOR = '[data-sidebar-scrollport]'
+    const ANCHOR_ATTRIBUTE = 'data-sidebar-scrollport'
+    const ANCHOR = `[${ANCHOR_ATTRIBUTE}]`
     /**
      * Columns the shell frame renders beside the sidebar. Finding one as a direct
      * sibling proves the walk reached the frame, so the search stops at the
      * sidebar column instead of climbing onto the frame.
      */
     const SHELL_SIBLINGS = ':scope > [data-rightbar-col], :scope > [data-shell-overlay], :scope > [data-shell-bottom]'
-    /** Strings of the More-menu row, used when the locale service is unavailable. */
+    const OTHER_COLUMNS = '[data-rightbar-col], [data-shell-overlay], [data-shell-bottom], [data-sidebar-mask]'
+    const SIDEBAR_COLUMN = /(?:^|\s)\S*_sidebarCol(?:\s|$)/
+    const OTHER_COLUMN_CLASS = /(?:^|\s)\S*_(?:centerCol|rightbarCol|overlayLayer|bottomRow)(?:\s|$)/
+    const ROOT_CLASS = /(?:^|\s)\S*_root(?:\s|$)/
+    /** Strings for the controls and their launcher. */
     const DICTIONARIES = {
       zh: {
         title: '侧边栏字号',
         smaller: '减小字号',
+        compact: '紧凑',
+        comfortable: '舒适',
+        reset: '恢复默认',
+        presets: '侧栏字号预设',
         larger: '增大字号',
-        description: '文字、行高和图标一起按比例缩放，范围 11–16px。会话正文仍使用「设置 → 通用」里的字号。',
+        description: `文字、行高和图标一起按比例缩放，范围 ${MIN_SIZE}–${MAX_SIZE}px。会话正文仍使用「设置 → 通用」里的字号。`,
       },
       en: {
         title: 'Sidebar text size',
         smaller: 'Smaller text',
+        compact: 'Compact',
+        comfortable: 'Comfortable',
+        reset: 'Restore default',
+        presets: 'Sidebar size presets',
         larger: 'Larger text',
-        description: 'Scales the sidebar text, row heights and icons together, 11–16px. The conversation keeps the size from Settings.',
+        description: `Scales the sidebar text, row heights and icons together, ${MIN_SIZE}–${MAX_SIZE}px. The conversation keeps the size from Settings.`,
       },
     }
     const FALLBACK_SCALE = (DEFAULT_SIZE / BASE_SIZE).toFixed(4)
     const CSS = `
-[${MARK}]:has([data-sidebar-scrollport]) {
+[${MARK}]:has(${ANCHOR}) {
   zoom: var(${SCALE_VAR}, ${FALLBACK_SCALE}) !important;
   width: 100% !important;
   height: 100% !important;
@@ -82,9 +93,10 @@ window.__ModuleLoader__.load({
 .dsh-sb-font-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   min-height: 32px;
-  padding: 0 6px 0 10px;
+  padding: 5px 6px 5px 10px;
   margin: 2px 0 0;
   box-sizing: border-box;
   border-radius: var(--dsw-radius-md, 8px);
@@ -128,6 +140,22 @@ window.__ModuleLoader__.load({
 .dsh-sb-font-step:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.2)); }
 .dsh-sb-font-step:disabled { opacity: 0.4; cursor: default; }
 .dsh-sb-font-stepper { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.dsh-sb-font-presets { display: flex; flex: 1 0 100%; flex-wrap: wrap; gap: 4px; }
+.dsh-sb-font-preset {
+  padding: 1px 6px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.3));
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.dsh-sb-font-preset:is(:hover, [aria-pressed="true"]) {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.2));
+}
+.dsh-sb-font-preset[aria-pressed="true"] { border-color: currentColor; }
 .dsh-sb-font-card {
   display: flex;
   flex-direction: column;
@@ -199,20 +227,24 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Collect the sidebar ancestors: the scroll area, every wrapper above it, and
-     * the shell's sidebar column.
+     * Collect the ancestors between the scroll area and the shell frame.
      * @returns the elements, or null while the sidebar is collapsed.
      */
-    function sidebarChain() {
-      const anchor = document.querySelector(ANCHOR)
-      if (anchor === null) return null
+    function sidebarChain(anchor) {
       const chain = []
-      let element = anchor
+      let element = anchor.parentElement
       while (element !== null && element !== document.body) {
+        if (element.matches(OTHER_COLUMNS) || OTHER_COLUMN_CLASS.test(element.className)) return null
         chain.push(element)
         const parent = element.parentElement
         if (parent === null) return null
-        if (parent.querySelector(SHELL_SIBLINGS) !== null || parent.style.gridTemplateColumns !== '') return chain
+        const sidebarColumn = SIDEBAR_COLUMN.test(element.className)
+        if (parent.querySelector(SHELL_SIBLINGS) !== null) {
+          const named = Array.from(parent.children).find((column) => SIDEBAR_COLUMN.test(column.className))
+          if (named && named !== element) return null
+          return { chain, sidebarColumn }
+        }
+        if (sidebarColumn && parent.style.gridTemplateColumns) return { chain, sidebarColumn }
         element = parent
       }
       return null
@@ -225,12 +257,17 @@ window.__ModuleLoader__.load({
      * @returns the root element, or null while the sidebar is collapsed.
      */
     function sidebarRoot() {
-      const chain = sidebarChain()
-      if (chain === null) return null
-      for (const element of chain) {
-        if (typeof element.className === 'string' && /(?:^|\s)\S*_root(?:\s|$)/.test(element.className)) return element
+      let fallback = null
+      for (const anchor of document.querySelectorAll(ANCHOR)) {
+        if (!(anchor instanceof HTMLElement)) continue
+        const candidate = sidebarChain(anchor)
+        if (candidate === null) continue
+        const root = candidate.chain.find((element) => ROOT_CLASS.test(element.className)) ?? candidate.chain[1]
+        if (!root) continue
+        if (candidate.sidebarColumn) return root
+        fallback ??= root
       }
-      return chain[2] ?? null
+      return fallback
     }
 
     /** Drop the mark from the previously marked root. */
@@ -242,24 +279,37 @@ window.__ModuleLoader__.load({
     /** Mark the current sidebar root, reusing an unchanged one. */
     function mark() {
       const root = sidebarRoot()
-      if (root === null || root === target) return
+      if (root === target) return
       unmark()
+      if (root === null) return
       root.setAttribute(MARK, '')
       target = root
     }
 
+    function currentDictionary() {
+      const language = (document.documentElement.lang || navigator.language || 'en').toLowerCase()
+      return language.startsWith('zh') ? DICTIONARIES.zh : DICTIONARIES.en
+    }
+
+    function subscribeLanguage(listener) {
+      const observer = new MutationObserver(listener)
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
+      return () => observer.disconnect()
+    }
+
+    function useTranslate() {
+      const dictionary = React.useSyncExternalStore(subscribeLanguage, currentDictionary)
+      return (key) => dictionary[key] ?? key
+    }
+
     /** Smaller / current size / larger, shared by the More row and the bundle page card. */
     function Stepper(props) {
-      const [size, setLocalSize] = React.useState(currentSize)
-      React.useEffect(() => {
-        setLocalSize(currentSize)
-        return subscribe(() => { setLocalSize(currentSize) })
-      }, [])
+      const { size, translate } = props
       return h('div', { className: 'dsh-sb-font-stepper' },
         h('button', {
           type: 'button',
           className: 'dsh-sb-font-step',
-          'aria-label': props.translate('smaller'),
+          'aria-label': translate('smaller'),
           disabled: size <= MIN_SIZE,
           onClick: () => { setSize(currentSize - 1) },
         }, '−'),
@@ -267,30 +317,47 @@ window.__ModuleLoader__.load({
         h('button', {
           type: 'button',
           className: 'dsh-sb-font-step',
-          'aria-label': props.translate('larger'),
+          'aria-label': translate('larger'),
           disabled: size >= MAX_SIZE,
           onClick: () => { setSize(currentSize + 1) },
         }, '+'),
       )
     }
 
-    /** One More-menu row: the current size with smaller and larger steps. */
+    function Presets({ size, translate }) {
+      return h('div', { className: 'dsh-sb-font-presets', role: 'group', 'aria-label': translate('presets') },
+        ...Object.entries(PRESETS).map(([key, pixels]) => h('button', {
+          key,
+          type: 'button',
+          className: 'dsh-sb-font-preset',
+          'aria-label': `${translate(key)} (${pixels}px)`,
+          'aria-pressed': size === pixels,
+          onClick: () => setSize(pixels),
+        }, translate(key))),
+      )
+    }
+
+    /** More-menu size controls. */
     function SidebarFontRow() {
-      const translate = React.useContext(TranslateContext)
+      const translate = useTranslate()
+      const size = React.useSyncExternalStore(subscribe, () => currentSize)
       return h('div', { className: 'dsh-sb-font-row', role: 'group', 'aria-label': translate('title') },
         h('span', { className: 'dsh-sb-font-title' }, translate('title')),
-        h(Stepper, { translate }),
+        h(Stepper, { size, translate }),
+        h(Presets, { size, translate }),
       )
     }
 
     /** The bundle page card, rendered under the description and above the plugin rows. */
     function SidebarFontCard() {
-      const translate = React.useContext(TranslateContext)
+      const translate = useTranslate()
+      const size = React.useSyncExternalStore(subscribe, () => currentSize)
       return h('section', { className: 'dsh-sb-font-card', 'aria-label': translate('title') },
         h('div', { className: 'dsh-sb-font-card-row' },
           h('span', { className: 'dsh-sb-font-card-title' }, translate('title')),
-          h(Stepper, { translate }),
+          h(Stepper, { size, translate }),
         ),
+        h(Presets, { size, translate }),
         h('p', { className: 'dsh-sb-font-card-desc' }, translate('description')),
       )
     }
@@ -313,18 +380,8 @@ window.__ModuleLoader__.load({
       )
     }
 
-    /** Translation supplied to the row so it follows the interface language. */
-    const TranslateContext = React === null ? null : React.createContext((key) => DICTIONARIES.en[key] ?? key)
-
     return {
       apply(ctx) {
-        /* No ctx.locale: this plugin does not inject the locale service, and touching an
-           uninjected service leaves the fiber waiting on it. The interface language comes
-           from the browser instead, which is what the document itself was set up from. */
-        const language = String(navigator.language || document.documentElement.lang || 'en').toLowerCase()
-        const dictionary = language.startsWith('zh') ? DICTIONARIES.zh : DICTIONARIES.en
-        const translate = (key) => dictionary[key] ?? key
-
         ctx.effect(() => {
           document.getElementById(STYLE_ID)?.remove()
           const style = document.createElement('style')
@@ -340,8 +397,22 @@ window.__ModuleLoader__.load({
               mark()
             })
           }
-          const observer = new MutationObserver(schedule)
-          observer.observe(document.body, { childList: true, subtree: true })
+          const observer = new MutationObserver((changes) => {
+            if (changes.some(({ attributeName, target, oldValue }) => {
+              if (attributeName !== 'class' && attributeName !== 'style') return true
+              if (attributeName === 'class' && (SIDEBAR_COLUMN.test(target.className)
+                || SIDEBAR_COLUMN.test(oldValue))) return true
+              return target.querySelector?.(ANCHOR) != null
+            })) schedule()
+          })
+          observer.observe(document.body ?? document.documentElement, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeOldValue: true,
+            attributeFilter: [ANCHOR_ATTRIBUTE, 'class', 'style', 'data-rightbar-col',
+              'data-shell-overlay', 'data-shell-bottom', 'data-sidebar-mask'],
+          })
           applyScale()
           mark()
 
@@ -356,9 +427,6 @@ window.__ModuleLoader__.load({
 
         /* Both surfaces are optional: a missing React or slot must not take the scaling down. */
         if (React === null || h === null) return
-        const withTranslate = (View) => function Translated() {
-          return h(TranslateContext.Provider, { value: translate }, h(View))
-        }
         const registerViews = (scope) => {
           try {
             /* More menu in the sidebar. */
@@ -366,7 +434,7 @@ window.__ModuleLoader__.load({
               name: 'sidebar.panellist.actions',
               id: 'sidebar-font-row',
               order: 40,
-            }, withTranslate(SidebarFontRow)))
+            }, SidebarFontRow))
           } catch (error) {
             console.warn('[dsh-sidebar-font] the More-menu size row is unavailable:', error)
           }
@@ -375,7 +443,7 @@ window.__ModuleLoader__.load({
             scope.slots.inject('plugins.bundle.config', () => scope.slots.register({
               name: 'plugins.bundle.config',
               key: 'dsh-sidebar-font',
-            }, withTranslate(SidebarFontCard)))
+            }, SidebarFontCard))
           } catch (error) {
             console.warn('[dsh-sidebar-font] the bundle-page size card is unavailable:', error)
           }
@@ -386,7 +454,7 @@ window.__ModuleLoader__.load({
               name: 'sidebar.panellist',
               id: PANEL_ID,
               order: 40,
-              label: () => translate('title'),
+              label: () => currentDictionary().title,
             }, SidebarFontIcon))
           } catch (error) {
             console.warn('[dsh-sidebar-font] the sidebar launcher row is unavailable:', error)
@@ -396,7 +464,7 @@ window.__ModuleLoader__.load({
             scope.slots.inject('main', () => scope.slots.register({
               name: 'main',
               key: PANEL_ID,
-            }, withTranslate(SidebarFontPanel)))
+            }, SidebarFontPanel))
           } catch (error) {
             console.warn('[dsh-sidebar-font] the size panel page is unavailable:', error)
           }

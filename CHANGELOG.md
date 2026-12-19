@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- Lower the minimum size and Compact preset to 10px in all three controls.
+  The default stays at 13px and the maximum at 16px.
+
 ## 1.0.0
 
 - Scale the whole sidebar instead of only its text: one zoom factor shrinks text,

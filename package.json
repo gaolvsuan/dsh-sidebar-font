@@ -1,6 +1,6 @@
 {
   "name": "dsh-sidebar-font",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Scales the DeepSeek Harness sidebar text, row heights and icons together, with a size step in the sidebar's More menu.",
   "type": "module",
   "exports": {

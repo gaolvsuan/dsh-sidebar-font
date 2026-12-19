@@ -41,8 +41,7 @@
     createElement: (type, props, ...children) => ({ type, props, children }),
     useState: (value) => [value, () => {}],
     useEffect: () => {},
-    useContext: () => (key) => key,
-    createContext: () => ({ Provider: null }),
+    useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(),
   }
 
   window.__boot = () => {
